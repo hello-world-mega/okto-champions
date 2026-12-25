@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { LANG } from './i18n';
 
 /** Google Form kimliği (/forms/d/e/<id>/) ve sorunun alan adı (entry.<numara>) */
-export const FORM = { id: '', field: '' };
+export const FORM = { id: '1FAIpQLSeKDQxbVj-8iwgm5qF0apR3dUHRsJxrKFgJi-IUKqolaTSO_g', field: 'entry.651712464' };
 
 export interface Said {
   by: string; // oyuncunun adı
