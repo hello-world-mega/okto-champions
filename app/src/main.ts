@@ -19,6 +19,7 @@ import { recordGame, leaderboard } from './ratings';
 import { Online, type NetMsg } from './online';
 import { T, LANG, LANGS, langChosen, setLang, type Lang } from './i18n';
 import * as shop from './shop';
+import { remember, recentSaid, report, flushReports, type Said } from './report';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { currentOutfit } from './shop';
@@ -101,7 +102,7 @@ let log: LogEntry[] = [];
 let viewPly: number | null = null; // hamle listesinden seçilen geçmiş an (null = canlı)
 const reviews = new Map<number, Review | { ply: number; grade: Grade; to: string }>();
 const illegal: Record<Color, number> = { white: 0, black: 0 };
-const cardSay: Record<Color, { text: string; until: number; since?: number }> = { white: { text: '', until: 0 }, black: { text: '', until: 0 } };
+const cardSay: Record<Color, { text: string; until: number; since?: number; said?: Said }> = { white: { text: '', until: 0 }, black: { text: '', until: 0 } };
 
 const isHuman = (c: Color) => defs[c].type === 'human';
 const anyHuman = () => isHuman('white') || isHuman('black');
@@ -196,7 +197,7 @@ function cardHtml(color: Color): string {
         <span class="color-chip ${color}"></span>
         ${active && busy ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}
       </div>
-      ${say ? `<div class="card-say ${fresh ? 'fresh' : ''}" data-c="${color}">${esc(say)}</div>` : ''}
+      ${say ? `<div class="card-say ${fresh ? 'fresh' : ''}" data-c="${color}">${esc(say)}${cardSay[color].said ? `<i class="say-flag" aria-label="${T('Bildir')}">${IC.flag}</i>` : ''}</div>` : ''}
     </div>`;
 }
 
@@ -208,7 +209,12 @@ function renderCards() {
 function speak(color: Color, text: string) {
   if (!text) return;
   const ms = Math.min(7000, Math.max(3500, text.split(/\s+/).length * 300 + 1000));
-  cardSay[color] = { text, until: Date.now() + ms, since: Date.now() };
+  // Yapay zekâ ve kullanıcıların yaptığı botların sözleri bildirilebilir
+  const d = defs[color];
+  const src = d.type === 'ai' ? `${d.model.provider}/${d.model.id}` : d.type === 'bot' && d.botId.startsWith('c:') ? 'custom-bot' : '';
+  const said: Said | undefined = src ? { by: views[color].name, src, text, at: Date.now() } : undefined;
+  if (said) remember(said);
+  cardSay[color] = { text, until: Date.now() + ms, since: Date.now(), said };
   renderCards();
   setTimeout(renderCards, ms + 100);
 }
@@ -2006,6 +2012,7 @@ function openSettings(back: () => void) {
       ${p.id === 'custom' ? `<input class="input" id="custom-base" placeholder="${T('Adres, ör. https://api.ornek.com/v1')}" value="${esc(getCustomBase())}" />` : ''}
       <input class="input" type="password" id="key-${p.id}" value="${esc(keys[p.id] || '')}" placeholder="${T('API anahtarını yapıştır')}" autocomplete="off" />
       ${p.keyUrl ? `<a href="${p.keyUrl}" target="_blank" rel="noopener">${T('Anahtar nasıl alınır?')}</a>` : `<span class="hint small">${T('OpenAI biçiminde çalışan herhangi bir servis.')}</span>`}
+      <span class="hint small age">${p.age === 'adult' ? T('Bu servis 18 yaş ve üstü içindir.') : p.age === 'guardian' ? T('18 yaşından küçüksen bu servis için velinin izni gerekir.') : T('Yaş şartı için seçtiğin servisin kurallarına bak.')}</span>
     </details>`;
   const s = showScreen(`
     ${appBar(T('Ayarlar'))}
@@ -2048,7 +2055,8 @@ function openSettings(back: () => void) {
         </div>
         <label class="switch"><input type="checkbox" id="no-cheat" ${noBigCheat ? 'checked' : ''}/><span><b>${T('Büyük hile yok')}</b><br><small>${T('Kaos modlarında kral yenemez ve şah tehdidi boş verilemez. Böyle bir hamle oynanmaz, yapay zekâ başka hamle bulmak zorunda.')}</small></span></label>
         <label class="switch"><input type="checkbox" id="ai-talk" ${aiTalk ? 'checked' : ''}/><span>${T('Yapay zekâların laf atmasını göster')}</span></label>
-        <p class="hint small">${T('Yapay zekâ sözleri model tarafından üretilir. Uygunsuz bir söz görürsen baloncuğuna dokunarak gizleyebilirsin.')}</p>
+        <p class="hint small">${T('Yapay zekâ sözleri model tarafından üretilir. Uygunsuz bir söz görürsen baloncuğuna dokunarak gizleyip bize bildirebilirsin.')}</p>
+        <button class="btn" id="btn-said">${T('Son sözleri gör ve bildir')}</button>
       </section>
 
       <section class="card-box">
@@ -2096,6 +2104,7 @@ function openSettings(back: () => void) {
   const consent = s.querySelector<HTMLButtonElement>('#btn-consent')!;
   void shop.consentNeeded().then((need) => consent.classList.toggle('hidden', !need));
   consent.onclick = () => void shop.openConsent();
+  s.querySelector<HTMLButtonElement>('#btn-said')!.onclick = () => showSaid(() => openSettings(back));
   s.querySelector<HTMLButtonElement>('#btn-lic')!.onclick = () => showLicenses(() => openSettings(back));
   s.querySelector<HTMLButtonElement>('#btn-save')!.onclick = async () => {
     const k: Record<string, string> = {};
@@ -2159,15 +2168,44 @@ function showLicenses(back: () => void) {
     </div>`);
 }
 
-// Konuşma baloncuğuna dokununca gizlenir (uygunsuz yapay zekâ sözleri için)
+// Konuşma baloncuğuna dokununca gizlenir; yapay zekâ ve özel bot sözleri bildirilebilir
 document.querySelector('.arena')!.addEventListener('click', (e) => {
   const sw = (e.target as HTMLElement).closest<HTMLElement>('[data-swap]');
   if (sw) return void switchModel(sw.dataset.swap as Color);
   const b = (e.target as HTMLElement).closest<HTMLElement>('.card-say');
   if (!b) return;
-  cardSay[b.dataset.c as Color].until = 0;
+  const s = cardSay[b.dataset.c as Color];
+  s.until = 0;
   renderCards();
+  if (s.said) void askReport(s.said);
 });
+
+/** Sözü bildirmeyi sorar; bildirildiyse true */
+async function askReport(s: Said): Promise<boolean> {
+  const c = await dialog(
+    T('Bu sözü bildir'),
+    `<p class="said-quote">“${esc(s.text)}”</p><p>${T('Uygunsuz ya da kırıcıysa bize bildir. Yalnızca bu söz, yapay zekânın ya da botun türü, dil ve uygulama sürümü gönderilir.')}</p>`,
+    [{ label: `${IC.flag} ${T('Bildir')}`, primary: true }, { label: T('Sadece gizle') }],
+  );
+  if (c !== 0) return false;
+  const sent = await report(s);
+  await dialog(T('Teşekkürler'), `<p>${sent ? T('Bildirimin gönderildi.') : T('Şu an gönderilemedi. Bildirimin saklandı, uygulama sonraki açılışta yeniden deneyecek.')}</p>`, [{ label: T('Tamam'), primary: true }]);
+  return true;
+}
+void flushReports();
+
+/** Baloncuğu kaçıranlar için son sözler */
+function showSaid(back: () => void) {
+  screenBack = back;
+  const all = recentSaid();
+  const s = showScreen(`
+    ${appBar(T('Son sözler'))}
+    <div class="panel"><div class="card-box">
+      ${all.length ? '' : `<p class="hint">${T('Henüz bir yapay zekâ sözü yok.')}</p>`}
+      ${all.map((x, i) => `<div class="said-row"><div><b>${esc(x.by)}</b><p>${esc(x.text)}</p></div><button class="btn" data-i="${i}" ${x.reported ? 'disabled' : ''}>${x.reported ? T('Bildirildi') : T('Bildir')}</button></div>`).join('')}
+    </div></div>`);
+  s.querySelectorAll<HTMLButtonElement>('.said-row button').forEach((b) => (b.onclick = async () => (await askReport(all[Number(b.dataset.i)])) && showSaid(back)));
+}
 
 // Hamle listesine dokununca o anki tahtayı göster
 document.getElementById('movelist')!.addEventListener('click', (e) => {

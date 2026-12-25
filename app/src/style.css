@@ -594,3 +594,14 @@ a.btn { text-decoration: none; }
   .tile { min-height: 0; padding: 12px; }
   .tile-ic { width: 32px; height: 32px; margin-bottom: 2px; }
 }
+
+/* Söz bildirme */
+.say-flag { display: inline-block; margin-left: 6px; opacity: .55; vertical-align: -2px; }
+.say-flag svg { width: 13px; height: 13px; }
+.said-quote { padding: 10px 12px; border-radius: 12px; background: #f3f0ff; color: #1a1036; overflow-wrap: anywhere; }
+.said-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.said-row:last-child { border-bottom: 0; }
+.said-row > div { flex: 1; min-width: 0; }
+.said-row p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.said-row .btn { width: auto; flex: none; margin: 0; }
+.prov .age { display: block; margin-top: 6px; }

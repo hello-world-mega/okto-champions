@@ -11,18 +11,19 @@ export interface Provider {
   base: string;
   keyUrl: string; // anahtar alma sayfası
   free: boolean; // ücretsiz kotası var mı
+  age: 'adult' | 'guardian' | 'own'; // yaş şartı: 18+, 18 altına veli izni, servise göre değişir
 }
 
 export const PROVIDERS: Provider[] = [
-  { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys', free: true },
-  { id: 'gemini', name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl: 'https://aistudio.google.com/apikey', free: true },
-  { id: 'groq', name: 'Groq', base: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys', free: true },
-  { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys', free: false },
-  { id: 'anthropic', name: 'Anthropic', base: 'https://api.anthropic.com/v1', keyUrl: 'https://console.anthropic.com/settings/keys', free: false },
-  { id: 'deepseek', name: 'DeepSeek', base: 'https://api.deepseek.com/v1', keyUrl: 'https://platform.deepseek.com/api_keys', free: false },
-  { id: 'mistral', name: 'Mistral', base: 'https://api.mistral.ai/v1', keyUrl: 'https://console.mistral.ai/api-keys', free: false },
-  { id: 'xai', name: 'xAI', base: 'https://api.x.ai/v1', keyUrl: 'https://console.x.ai', free: false },
-  { id: 'custom', name: 'Özel (OpenAI uyumlu)', base: '', keyUrl: '', free: false },
+  { id: 'openrouter', age: 'adult', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys', free: true },
+  { id: 'gemini', age: 'adult', name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl: 'https://aistudio.google.com/apikey', free: true },
+  { id: 'groq', age: 'adult', name: 'Groq', base: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys', free: true },
+  { id: 'openai', age: 'guardian', name: 'OpenAI', base: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys', free: false },
+  { id: 'anthropic', age: 'adult', name: 'Anthropic', base: 'https://api.anthropic.com/v1', keyUrl: 'https://console.anthropic.com/settings/keys', free: false },
+  { id: 'deepseek', age: 'guardian', name: 'DeepSeek', base: 'https://api.deepseek.com/v1', keyUrl: 'https://platform.deepseek.com/api_keys', free: false },
+  { id: 'mistral', age: 'guardian', name: 'Mistral', base: 'https://api.mistral.ai/v1', keyUrl: 'https://console.mistral.ai/api-keys', free: false },
+  { id: 'xai', age: 'adult', name: 'xAI', base: 'https://api.x.ai/v1', keyUrl: 'https://console.x.ai', free: false },
+  { id: 'custom', age: 'own', name: 'Özel (OpenAI uyumlu)', base: '', keyUrl: '', free: false },
 ];
 
 const LS_BASE = 'aichess.customBase';
